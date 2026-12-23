@@ -12,11 +12,12 @@ API dokümantasyonu: `/docs`
 ## Uçlar
 - `GET /health`
 - `GET /factors`
+- `POST /agf-memory` — geçmiş AGF favori kayıtlarını ve düşük AGF ile kazanılan yarışları özetler.
 - `POST /score`
 - `POST /rank`
 - `POST /import/csv`
 
-Her faktör 0–100 aralığında değerlendirilir. Eksik alanlar nötr 50 puanla hesaplanır ve güven yüzdesini düşürür; eksik veri gerçek ölçüm değildir. Bu sürüm henüz TJK'dan otomatik veri çekmez; resmî entegrasyon ve kalıcı geçmiş veri deposu sonraki aşamadır.
+Her faktör 0–100 aralığında değerlendirilir. Eksik alanlar nötr 50 puanla hesaplanır ve güven yüzdesini düşürür; eksik veri gerçek ölçüm değildir. Geçmiş AGF Hafızası modülü, `/agf-memory` uç noktasında kullanıcı tarafından sağlanan geçmiş AGF sırası/yüzdesi ve bitiriş kayıtlarını analiz eder. Otomatik TJK geçmiş veri aktarımı henüz bağlı değildir; veri sağlanmadığında modül sonuç uydurmaz. Bu modül mevcut 25 faktör ağırlığını değiştirmeyen açıklayıcı bir ek analizdir. Kalıcı geçmiş veri deposu sonraki aşamadır.
 
 
 <!-- deployment refresh 2026-12-23 -->
