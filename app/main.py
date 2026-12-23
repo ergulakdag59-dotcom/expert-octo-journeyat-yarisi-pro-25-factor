@@ -13,6 +13,7 @@ class Horse(BaseModel):
     name: str
     horse_number: str | None = None
     factors: dict[str, float] = Field(default_factory=dict)
+    agf_history: list[dict] = Field(default_factory=list)
 
 @app.get("/health")
 def health():
