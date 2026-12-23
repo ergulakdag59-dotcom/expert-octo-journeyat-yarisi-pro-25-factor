@@ -11,20 +11,22 @@ from typing import Any
 
 ALIASES = {
     "race_date": ["race_date", "tarih", "koşu tarihi", "kosu tarihi"],
-    "venue": ["venue", "hipodrom", "şehir", "sehir", "pist yeri"],
+    "venue": ["venue", "hipodrom", "şehir", "sehir", "pist yeri", "racecourse"],
     "race_number": ["race_number", "koşu no", "kosu no", "koşu", "kosu"],
     "race_name": ["race_name", "koşu adı", "kosu adi"],
     "horse_name": ["name", "horse_name", "at adı", "at adi", "at"],
+    "race_date": ["country_date"],
     "horse_number": ["horse_number", "at no", "no", "numara"],
     "age": ["age", "yaş", "yas"],
     "sex": ["sex", "cinsiyet"],
-    "weight": ["weight", "kilo", "sıklet", "siklet"],
+    "weight": ["weight", "kilo", "sıklet", "siklet", "carried_weight", "weight_kg"],
     "jockey": ["jockey", "jokey"],
     "trainer": ["trainer", "antrenör", "antrenor"],
     "owner": ["owner", "sahip"],
-    "draw": ["draw", "kulvar", "start", "çıkış kulvarı", "cikis kulvari"],
-    "distance": ["distance", "mesafe"],
+    "draw": ["draw", "kulvar", "start", "çıkış kulvarı", "cikis kulvari", "draw_position", "actual_gate"],
+    "distance": ["distance", "mesafe", "distance_m"],
     "surface": ["surface", "pist"],
+    "breed": ["breed", "ırk", "irk"],
     "breed": ["breed", "ırk", "irk"],
     "odds": ["odds", "ganyan", "oran"],
 }
@@ -34,7 +36,34 @@ def _norm(value: Any) -> str:
     value = value.translate(str.maketrans({"ı":"i","İ":"i","ş":"s","ğ":"g","ü":"u","ö":"o","ç":"c"}))
     return re.sub(r"[^a-z0-9]+", "_", value).strip("_")
 
-_LOOKUP = {_norm(alias): key for key, aliases in ALIASES.items() for alias in aliases}
+_LOOKUP = {_norm(alias): key for key, aliases in ALIASES.items() for alias in aliases}\n\n# Legacy scoring-template headers -> canonical 25-factor model keys.
+# Multiple source columns for one factor are averaged, never silently overwritten.
+FACTOR_ALIASES = {
+    "recent_form": ["last_six_form"],
+    "consistency": ["last_three_trend", "training_consistency"],
+    "reliability": ["win_place_rate"],
+    "class_level": ["class_competition"],
+    "days_since_run": ["fitness_rest_days"],
+    "pedigree_origin": ["sire_surface_fit", "dam_family_fit"],
+    "distance_fit": ["distance_pedigree_fit"],
+    "surface_fit": ["surface_distance_aptitude"],
+    "weight_advantage": ["carried_weight"],
+    "field_strength": ["handicap_rating"],
+    "draw_bias_fit": ["draw_position"],
+    "gate_position": ["draw_position"],
+    "age_profile": ["age_development"],
+    "jockey_form": ["jockey_win_rate"],
+    "trainer_form": ["trainer_current_form"],
+    "course_experience": ["trainer_course_record"],
+    "workout_form": ["latest_workout"],
+    "fitness": ["workout_progress"],
+    "early_speed": ["early_speed_pressure"],
+    "sprint_finish": ["sprint_finish", "last_400m_performance"],
+    "pace_suitability": ["pace_suitability"],
+    "running_style_match": ["traffic_positioning"],
+}
+_FACTOR_LOOKUP = {_norm(alias): key for key, aliases in FACTOR_ALIASES.items() for alias in aliases}
+
 
 def parse_turkish_number(value: Any) -> float | None:
     if value is None: return None
@@ -69,10 +98,16 @@ def read_race_csv(raw: bytes, factor_weights: dict[str, int]) -> dict[str, Any]:
             if canonical and value not in (None, ""): meta[canonical] = value.strip()
         horse_name = meta.get("horse_name")
         if not horse_name: continue
-        factors = {}
-        for key in factor_weights:
-            value = parse_turkish_number(row.get(_norm(key)))
-            if value is not None: factors[key] = value
+        factor_values: dict[str, list[float]] = {}
+        for source_key, raw_value in row.items():
+            factor_key = _FACTOR_LOOKUP.get(source_key)
+            if factor_key is None and source_key in factor_weights:
+                factor_key = source_key
+            if factor_key in factor_weights:
+                value = parse_turkish_number(raw_value)
+                if value is not None:
+                    factor_values.setdefault(factor_key, []).append(value)
+        factors = {key: sum(values) / len(values) for key, values in factor_values.items()}
         meta["name"] = horse_name
         meta["factors"] = factors
         meta["horse_number"] = meta.get("horse_number")
