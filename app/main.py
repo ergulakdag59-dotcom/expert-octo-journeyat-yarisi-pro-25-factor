@@ -14,6 +14,7 @@ class Horse(BaseModel):
     horse_number: str | None = None
     factors: dict[str, float] = Field(default_factory=dict)
     agf_history: list[dict] = Field(default_factory=list)
+    hidden_favorite_signals: dict = Field(default_factory=dict)
 
 @app.get("/health")
 def health():
