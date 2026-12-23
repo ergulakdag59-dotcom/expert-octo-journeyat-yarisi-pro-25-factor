@@ -2,8 +2,12 @@ from fastapi import FastAPI, UploadFile, HTTPException
 from pydantic import BaseModel, Field
 from .scoring import rank_horses, score_horse, FACTOR_WEIGHTS
 from .ingestion import read_race_csv
+from .agf_memory import analyze_agf_history
 
 app = FastAPI(title="AT YARIŞI PRO 25 FACTOR", version="0.2.0")
+
+class AgfHistoryRequest(BaseModel):
+    history: list[dict] = Field(default_factory=list)
 
 class Horse(BaseModel):
     name: str
@@ -17,6 +21,10 @@ def health():
 @app.get("/factors")
 def factors():
     return {"count": len(FACTOR_WEIGHTS), "weights": FACTOR_WEIGHTS, "weight_total": sum(FACTOR_WEIGHTS.values())}
+
+@app.post("/agf-memory")
+def agf_memory(request: AgfHistoryRequest):
+    return analyze_agf_history(request.history)
 
 @app.post("/score")
 def score(horse: Horse):
