@@ -77,7 +77,7 @@ def read_race_csv(raw: bytes, factor_weights: dict[str, int]) -> dict[str, Any]:
         except UnicodeDecodeError:
             continue
     if text is None: raise ValueError("CSV kodlaması okunamadı.")
-    try: dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\\t")
+    try: dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
     except csv.Error: dialect = csv.excel
     reader = csv.DictReader(io.StringIO(text), dialect=dialect)
     if not reader.fieldnames: return {"races": [], "row_count": 0, "race_count": 0}
