@@ -2,12 +2,12 @@
 from typing import Any
 
 FACTOR_WEIGHTS = {
-    "recent_form":8,"class_level":5,"distance_fit":6,"surface_fit":6,"pedigree_origin":6,
-    "workout_form":5,"weight_advantage":5,"draw_bias_fit":4,"jockey_form":5,"trainer_form":4,
-    "early_speed":5,"sprint_finish":5,"pace_suitability":5,"course_experience":4,
+    "recent_form":7,"class_level":4,"distance_fit":6,"surface_fit":6,"pedigree_origin":5,
+    "workout_form":4,"weight_advantage":4,"draw_bias_fit":4,"jockey_form":4,"trainer_form":4,
+    "early_speed":4,"sprint_finish":4,"pace_suitability":4,"course_experience":4,
     "distance_experience":4,"consistency":4,"fitness":4,"age_profile":3,
     "sex_race_suitability":2,"field_strength":3,"class_transition":3,"days_since_run":2,
-    "gate_position":3,"running_style_match":4,"reliability":5
+    "gate_position":3,"running_style_match":4,"reliability":4
 }
 assert sum(FACTOR_WEIGHTS.values()) == 100
 
