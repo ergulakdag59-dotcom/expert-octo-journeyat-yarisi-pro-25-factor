@@ -5,8 +5,9 @@ from .ingestion import read_race_csv
 from .agf_memory import analyze_agf_history
 from .performance_profile import analyze_performance_profile
 from .uat_results import parse_uat_results_csv
+from .historical_store import database_url, persist_results
 
-app = FastAPI(title="AT YARIŞI PRO 25 FACTOR", version="0.3.0")
+app = FastAPI(title="AT YARIŞI PRO 25 FACTOR", version="0.4.0")
 
 class AgfHistoryRequest(BaseModel):
     history: list[dict] = Field(default_factory=list)
@@ -58,7 +59,7 @@ async def import_csv(file: UploadFile):
 
 @app.post("/import/uat-results")
 async def import_uat_results(file: UploadFile):
-    """Parse a UA Racing results CSV export and build per-horse performance profiles."""
+    """Parse UA Racing CSV exports, profile horses, and persist idempotently when configured."""
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(400, "Yalnızca CSV dosyası kabul edilir.")
     try:
@@ -77,11 +78,17 @@ async def import_uat_results(file: UploadFile):
             for name, history in sorted(grouped.items())
         }
         parsed["horse_count"] = len(grouped)
-        parsed["storage"] = "preview_only"
-        parsed["note"] = (
-            "Bu uç nokta UA Racing'den dışa aktarılan CSV'yi doğrular ve profiller. "
-            "Henüz kalıcı veritabanına yazmaz; otomatik site/API çekimi etkin değildir."
-        )
+        if database_url():
+            try:
+                parsed["storage"] = "postgresql"
+                parsed["persistence"] = persist_results(parsed["results"])
+            except Exception as exc:
+                raise HTTPException(503, f"Veritabanına kayıt başarısız: {type(exc).__name__}") from exc
+            parsed["note"] = "CSV doğrulandı, at profilleri hesaplandı ve yeni kayıtlar PostgreSQL'e eklendi. Tekrarlanan satırlar hash ile atlandı."
+        else:
+            parsed["storage"] = "preview_only"
+            parsed["persistence"] = {"inserted": 0, "duplicates": 0, "persisted": 0}
+            parsed["note"] = "CSV doğrulandı ve profiller hesaplandı; DATABASE_URL yapılandırılmadığı için kalıcı kayıt yapılmadı."
         return parsed
     except ValueError as exc:
         raise HTTPException(400, str(exc))
