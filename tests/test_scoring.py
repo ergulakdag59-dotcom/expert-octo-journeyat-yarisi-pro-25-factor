@@ -20,6 +20,14 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(result["confidence"], 100.0)
         self.assertEqual(result["breakdown"]["recent_form"]["score"], 100.0)
 
+    def test_ranking_includes_historical_agf_when_supplied(self):
+        ranked = rank_horses([{
+            "name": "Sürpriz", "factors": {},
+            "agf_history": [{"agf_rank": 4, "agf_percent": 3.5, "finish_position": 1}],
+        }])
+        self.assertEqual(ranked[0]["historical_agf"]["low_agf_wins_le_5_percent"], 1)
+        self.assertEqual(ranked[0]["historical_agf"]["signal"], "dusuk_agf_ile_kazanmis")
+
     def test_ranking_is_descending(self):
         horses = [
             {"name": "A", "factors": {"recent_form": 10}},
