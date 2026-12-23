@@ -1,8 +1,4 @@
-"""CSV ingestion and normalization for Turkish race-card exports.
-
-This module deliberately does not invent factor values. Official card fields are
-normalized as race/horse metadata; only explicit numeric factor columns are scored.
-"""
+"""CSV ingestion for Turkish and normalized 25-factor race-card templates."""
 from __future__ import annotations
 import csv
 import io
@@ -15,29 +11,28 @@ ALIASES = {
     "race_number": ["race_number", "koşu no", "kosu no", "koşu", "kosu"],
     "race_name": ["race_name", "koşu adı", "kosu adi"],
     "horse_name": ["name", "horse_name", "at adı", "at adi", "at"],
-    "race_date": ["country_date"],
     "horse_number": ["horse_number", "at no", "no", "numara"],
     "age": ["age", "yaş", "yas"],
     "sex": ["sex", "cinsiyet"],
     "weight": ["weight", "kilo", "sıklet", "siklet", "carried_weight", "weight_kg"],
-    "jockey": ["jockey", "jokey"],
-    "trainer": ["trainer", "antrenör", "antrenor"],
+    "jockey": ["jockey", "jokey", "jockey_name"],
+    "trainer": ["trainer", "antrenör", "antrenor", "trainer_name"],
     "owner": ["owner", "sahip"],
     "draw": ["draw", "kulvar", "start", "çıkış kulvarı", "cikis kulvari", "draw_position", "actual_gate"],
     "distance": ["distance", "mesafe", "distance_m"],
     "surface": ["surface", "pist"],
     "breed": ["breed", "ırk", "irk"],
-    "breed": ["breed", "ırk", "irk"],
-    "odds": ["odds", "ganyan", "oran"],
+    "odds": ["odds", "ganyan", "oran", "final_odds"],
 }
-
 def _norm(value: Any) -> str:
     value = str(value or "").strip().casefold()
-    value = value.translate(str.maketrans({"ı":"i","İ":"i","ş":"s","ğ":"g","ü":"u","ö":"o","ç":"c"}))
+    value = value.translate(str.maketrans({"ı":"i","ş":"s","ğ":"g","ü":"u","ö":"o","ç":"c"}))
     return re.sub(r"[^a-z0-9]+", "_", value).strip("_")
 
-_LOOKUP = {_norm(alias): key for key, aliases in ALIASES.items() for alias in aliases}\n\n# Legacy scoring-template headers -> canonical 25-factor model keys.
-# Multiple source columns for one factor are averaged, never silently overwritten.
+_LOOKUP = {_norm(alias): key for key, aliases in ALIASES.items() for alias in aliases}
+
+# Existing user CSV template -> canonical 25-factor model fields.
+# When two source columns feed one factor, their numeric values are averaged.
 FACTOR_ALIASES = {
     "recent_form": ["last_six_form"],
     "consistency": ["last_three_trend", "training_consistency"],
@@ -64,12 +59,10 @@ FACTOR_ALIASES = {
 }
 _FACTOR_LOOKUP = {_norm(alias): key for key, aliases in FACTOR_ALIASES.items() for alias in aliases}
 
-
 def parse_turkish_number(value: Any) -> float | None:
     if value is None: return None
     raw = str(value).strip().replace(" ", "")
     if not raw: return None
-    # Turkish decimal comma; tolerate thousands separators.
     if "," in raw and "." in raw: raw = raw.replace(".", "").replace(",", ".")
     elif "," in raw: raw = raw.replace(",", ".")
     try: return float(raw)
@@ -84,11 +77,10 @@ def read_race_csv(raw: bytes, factor_weights: dict[str, int]) -> dict[str, Any]:
         except UnicodeDecodeError:
             continue
     if text is None: raise ValueError("CSV kodlaması okunamadı.")
-    sample = text[:4096]
-    try: dialect = csv.Sniffer().sniff(sample, delimiters=",;\\t")
+    try: dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\\t")
     except csv.Error: dialect = csv.excel
     reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-    if not reader.fieldnames: return {"races": [], "row_count": 0}
+    if not reader.fieldnames: return {"races": [], "row_count": 0, "race_count": 0}
     rows = []
     for source in reader:
         row = {_norm(k): v for k, v in source.items() if k is not None}
@@ -100,16 +92,12 @@ def read_race_csv(raw: bytes, factor_weights: dict[str, int]) -> dict[str, Any]:
         if not horse_name: continue
         factor_values: dict[str, list[float]] = {}
         for source_key, raw_value in row.items():
-            factor_key = _FACTOR_LOOKUP.get(source_key)
-            if factor_key is None and source_key in factor_weights:
-                factor_key = source_key
+            factor_key = _FACTOR_LOOKUP.get(source_key, source_key if source_key in factor_weights else None)
             if factor_key in factor_weights:
                 value = parse_turkish_number(raw_value)
-                if value is not None:
-                    factor_values.setdefault(factor_key, []).append(value)
-        factors = {key: sum(values) / len(values) for key, values in factor_values.items()}
+                if value is not None: factor_values.setdefault(factor_key, []).append(value)
         meta["name"] = horse_name
-        meta["factors"] = factors
+        meta["factors"] = {key: sum(values) / len(values) for key, values in factor_values.items()}
         meta["horse_number"] = meta.get("horse_number")
         rows.append(meta)
     groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
