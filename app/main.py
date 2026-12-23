@@ -4,8 +4,9 @@ from .scoring import rank_horses, score_horse, FACTOR_WEIGHTS
 from .ingestion import read_race_csv
 from .agf_memory import analyze_agf_history
 from .performance_profile import analyze_performance_profile
+from .uat_results import parse_uat_results_csv
 
-app = FastAPI(title="AT YARIŞI PRO 25 FACTOR", version="0.2.0")
+app = FastAPI(title="AT YARIŞI PRO 25 FACTOR", version="0.3.0")
 
 class AgfHistoryRequest(BaseModel):
     history: list[dict] = Field(default_factory=list)
@@ -51,6 +52,36 @@ async def import_csv(file: UploadFile):
         parsed = read_race_csv(await file.read(), FACTOR_WEIGHTS)
         for race in parsed["races"]:
             race["horses"] = rank_horses(race["horses"])
+        return parsed
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+@app.post("/import/uat-results")
+async def import_uat_results(file: UploadFile):
+    """Parse a UA Racing results CSV export and build per-horse performance profiles."""
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(400, "Yalnızca CSV dosyası kabul edilir.")
+    try:
+        parsed = parse_uat_results_csv(await file.read())
+        grouped: dict[str, list[dict]] = {}
+        for result in parsed["results"]:
+            grouped.setdefault(result["horse_name"], []).append({
+                "finish_position": result["finish_position"],
+                "distance": result["distance"],
+                "surface": result["surface"],
+                "group": result["group"],
+                "field_size": result["field_size"],
+            })
+        parsed["horse_profiles"] = {
+            name: analyze_performance_profile(history)
+            for name, history in sorted(grouped.items())
+        }
+        parsed["horse_count"] = len(grouped)
+        parsed["storage"] = "preview_only"
+        parsed["note"] = (
+            "Bu uç nokta UA Racing'den dışa aktarılan CSV'yi doğrular ve profiller. "
+            "Henüz kalıcı veritabanına yazmaz; otomatik site/API çekimi etkin değildir."
+        )
         return parsed
     except ValueError as exc:
         raise HTTPException(400, str(exc))
