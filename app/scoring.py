@@ -1,6 +1,6 @@
 """Transparent 25-factor scoring engine. Missing inputs are neutral and reduce confidence."""
 from typing import Any
-from .agf_memory import analyze_agf_history
+from .agf_memory import analyze_agf_history\nfrom .performance_profile import analyze_performance_profile
 
 FACTOR_WEIGHTS = {
     "recent_form":7,"class_level":4,"distance_fit":6,"surface_fit":6,"pedigree_origin":5,
@@ -65,7 +65,7 @@ def analyze_hidden_favorite(signals: dict[str, Any] | None) -> dict[str, Any]:
             "note": "Kural tabanlı yardımcı göstergedir; 25 faktör puanını veya sıralamasını değiştirmez."}
 
 def rank_horses(horses: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    ranked = [{**h, **score_horse(h.get("factors")), **({"historical_agf": analyze_agf_history(h.get("agf_history"))} if "agf_history" in h else {}), **({"hidden_favorite_radar": analyze_hidden_favorite(h.get("hidden_favorite_signals"))} if "hidden_favorite_signals" in h else {})} for h in horses]
+    ranked = [{**h, **score_horse(h.get("factors")), **({"historical_agf": analyze_agf_history(h.get("agf_history"))} if "agf_history" in h else {}), **({"hidden_favorite_radar": analyze_hidden_favorite(h.get("hidden_favorite_signals"))} if "hidden_favorite_signals" in h else {}), **({"performance_profile": analyze_performance_profile(h.get("performance_history", []), h.get("target_race"))} if "performance_history" in h else {})} for h in horses]
     ranked.sort(key=lambda h:h["score"], reverse=True)
     for i,h in enumerate(ranked,1): h["rank"]=i
     return ranked
