@@ -1,6 +1,6 @@
 # AT YARIŞI PRO 25 FACTOR
 
-FastAPI tabanlı ilk API iskeleti: 25 faktör puanlama ve CSV içe aktarma.
+FastAPI tabanlı 25 faktör puanlama, CSV içe aktarma ve tarihsel performans profili API'si.
 
 ## Yerel çalıştırma
 ```bash
@@ -13,11 +13,17 @@ API dokümantasyonu: `/docs`
 - `GET /health`
 - `GET /factors`
 - `POST /agf-memory` — geçmiş AGF favori kayıtlarını ve düşük AGF ile kazanılan yarışları özetler.
+- `POST /performance-profile` — sağlanan sonuçlardan pist, mesafe bandı ve yarış grubu istatistikleri üretir.
 - `POST /score`
-- `POST /rank` — isteğe bağlı `hidden_favorite_signals` alanıyla yardımcı Gizli Favori Radarı üretir.
-- `POST /import/csv`
+- `POST /rank`
+- `POST /import/csv` — 25 faktör yarış CSV'si.
+- `POST /import/uat-results` — UA Racing sonuç arşivinden dışa aktarılan CSV'yi normalize eder; at bazında pist/mesafe/grup profili çıkarır.
 
-Her faktör 0–100 aralığında değerlendirilir. Eksik alanlar nötr 50 puanla hesaplanır ve güven yüzdesini düşürür; eksik veri gerçek ölçüm değildir. Geçmiş AGF Hafızası modülü, `/agf-memory` uç noktasında kullanıcı tarafından sağlanan geçmiş AGF sırası/yüzdesi ve bitiriş kayıtlarını analiz eder. Otomatik TJK geçmiş veri aktarımı henüz bağlı değildir; veri sağlanmadığında modül sonuç uydurmaz. Bu modül mevcut 25 faktör ağırlığını değiştirmeyen açıklayıcı bir ek analizdir. Gizli Favori Radarı; `recent_finishes`, `workout_score`, `jockey_form_score`, `weight_advantage_score` ve `track_distance_fit_score` alanlarından yalnızca sağlananları değerlendirir. En az iki sinyal ve 70+ ortalama güçlü sinyal, 60+ izlemeye değer olarak işaretlenir. Eşikler sezgiseldir; tahmin garantisi değildir ve ana puanı/sıralamayı değiştirmez. Kalıcı geçmiş veri deposu sonraki aşamadır.
+## UA Racing veri bağlantısı
+Kaynak: https://uatracing.com/races_results.html
 
+UA Racing sonuç sayfası tarayıcı JavaScript'i gerektiriyor ve sayfanın herkese açık HTML içeriği belgelenmiş bir veri API'si sunmuyor. Bu nedenle uygulama, belgelenmemiş bir endpoint'i tahmin ederek otomatik çekim yapmaz. İlk aşamada UA Racing arşivinden indirilen/dışa aktarılan CSV, `POST /import/uat-results` uç noktasına yüklenir. Beklenen temel alanlar: at adı, bitiriş sırası; isteğe bağlı alanlar: tarih, hipodrom, koşu no, jokey, antrenör, mesafe, pist, grup, katılımcı sayısı, ganyan ve derece. Türkçe başlıklar ve virgüllü sayılar desteklenir.
 
-<!-- deployment refresh 2026-12-23 -->
+Bu uç nokta şu an önizleme/profil üretir; kalıcı veritabanına yazmaz. Otomatik veri çekimi ve kalıcı tarihsel depo ayrı entegrasyon aşamalarıdır. Eksik veya kaynakta bulunmayan veriler tahmin edilmez.
+
+Her faktör 0–100 aralığında değerlendirilir. Eksik alanlar nötr 50 puanla hesaplanır ve güven yüzdesini düşürür; eksik veri gerçek ölçüm değildir. Gizli Favori Radarı yardımcı analizdir; ana 25 faktör puanını değiştirmez.
