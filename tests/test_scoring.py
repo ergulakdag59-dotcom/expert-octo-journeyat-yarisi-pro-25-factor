@@ -1,5 +1,6 @@
 import unittest
 from app.scoring import FACTOR_WEIGHTS, score_horse, rank_horses
+from app.main import Horse
 
 class ScoringTests(unittest.TestCase):
     def test_weights_total_100_and_count_25(self):
@@ -27,6 +28,13 @@ class ScoringTests(unittest.TestCase):
         }])
         self.assertEqual(ranked[0]["historical_agf"]["low_agf_wins_le_5_percent"], 1)
         self.assertEqual(ranked[0]["historical_agf"]["signal"], "dusuk_agf_ile_kazanmis")
+
+    def test_rank_api_model_accepts_agf_history(self):
+        horse = Horse(name="Sürpriz", agf_history=[
+            {"agf_rank": 5, "agf_percent": 4.0, "finish_position": 1}
+        ])
+        ranked = rank_horses([horse.model_dump()])
+        self.assertEqual(ranked[0]["historical_agf"]["low_agf_wins_le_5_percent"], 1)
 
     def test_ranking_is_descending(self):
         horses = [
