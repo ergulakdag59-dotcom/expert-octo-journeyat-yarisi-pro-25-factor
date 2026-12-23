@@ -1,5 +1,6 @@
 """Transparent 25-factor scoring engine. Missing inputs are neutral and reduce confidence."""
 from typing import Any
+from .agf_memory import analyze_agf_history
 
 FACTOR_WEIGHTS = {
     "recent_form":7,"class_level":4,"distance_fit":6,"surface_fit":6,"pedigree_origin":5,
@@ -29,7 +30,7 @@ def score_horse(factors: dict[str, Any] | None) -> dict[str, Any]:
             "missing_factors":missing,"confidence":round((25-len(missing))/25*100,1),"breakdown":breakdown}
 
 def rank_horses(horses: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    ranked = [{**h, **score_horse(h.get("factors"))} for h in horses]
+    ranked = [{**h, **score_horse(h.get("factors")), **({"historical_agf": analyze_agf_history(h.get("agf_history"))} if "agf_history" in h else {})} for h in horses]
     ranked.sort(key=lambda h:h["score"], reverse=True)
     for i,h in enumerate(ranked,1): h["rank"]=i
     return ranked
